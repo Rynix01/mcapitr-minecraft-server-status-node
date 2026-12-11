@@ -254,6 +254,21 @@ declare namespace MCAPITR {
     query_data?: QueryData;
     /** Java 26.4+: the owner's status-contact-details text, when the server sends it. */
     contact?: string;
+    /** How roundTripLatency was measured; "connect" is the TCP connect time of a NetherNet answer. */
+    latency_source?: "pong" | "status" | "connect";
+    /** IP and port that were queried, after SRV resolution. */
+    target?: { ip?: string; port?: number } | null;
+    /** Bedrock only: "raknet" for the UDP ping, "https" or "http" for a NetherNet /v1/join answer. */
+    transport?: "raknet" | "https" | "http";
+    /** Bedrock only: "MCPE" or "MCEE". */
+    edition?: string;
+    /** Bedrock only; null for NetherNet answers, like serverID and the ports. */
+    serverGUID?: string | null;
+    serverID?: string | null;
+    gameMode?: string | null;
+    gameModeID?: number;
+    portIPv4?: number | null;
+    portIPv6?: number | null;
     [key: string]: unknown;
   }
 

@@ -206,6 +206,9 @@ const server: MCAPITR.ServerStatusResponse = await api.serverStatus("mc.hypixel.
 
 ## Changelog
 
+**2.3.1**: Types for `transport` (`raknet`, `https`, `http`), `latency_source`, `target`
+and the Bedrock fields (`serverGUID`, `gameMode`, …) in `ServerStatusResponse`. No runtime change.
+
 **2.3.0**: `history()`, `diagnostics()` and `bulkStatus()`; the `edition` option
 (`java`, `bedrock`, `legacy`, `auto`) for `serverStatus`, `simpleStatus` and
 `textField`; `MCAPITR.EDITIONS`, `MCAPITR.HISTORY_PERIODS` and `query.edition` in the types.

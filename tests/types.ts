@@ -21,6 +21,8 @@ async function verifyTypes(): Promise<void> {
   const diagnostics: MCAPITR.DiagnosticsResponse = await api.diagnostics("mc.hypixel.net", { edition: "java" });
   const bulk: MCAPITR.BulkStatusResponse = await api.bulkStatus(["mc.hypixel.net", { address: "play.example.net:19132", bedrock: true }]);
   console.log(auto.query.edition, history.data.summary.observed_online_percentage, diagnostics.data.steps.length, bulk.data[0].status_code);
+  const transport: "raknet" | "https" | "http" | undefined = status.transport;
+  console.log(transport, status.latency_source, status.target?.port, status.serverGUID, status.gameMode);
   const map: string | null | undefined = queried.query_data?.map;
   console.log(map, queried.query_data?.players.list.length);
   console.log(state, players, mods.map((mod) => mod.version ?? "server-only"), fields.length);
