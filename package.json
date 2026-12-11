@@ -1,12 +1,14 @@
 {
   "name": "mcapitr",
-  "version": "2.0.0",
-  "description": "A Node.js wrapper for the MCAPI.TR service, which provides various Minecraft server information",
+  "version": "2.3.0",
+  "description": "Official zero-dependency Node.js client for the MCAPI.TR Minecraft Server Status API",
   "main": "index.js",
-  "scripts": {},
+  "scripts": {
+    "test": "node --test test.js"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rynix01/mcapitr.git"
+    "url": "git+https://github.com/Rynix01/mcapitr-minecraft-server-status-node.git"
   },
   "keywords": [
     "minecraft",
@@ -26,6 +28,9 @@
     "server-query",
     "java-edition",
     "bedrock-edition",
+    "bedrock-server-status",
+    "nethernet",
+    "official-sdk",
     "legacy-server",
     "game-server",
     "server-monitor"
@@ -33,9 +38,9 @@
   "author": "Rynix01",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/Rynix01/mcapitr/issues"
+    "url": "https://github.com/Rynix01/mcapitr-minecraft-server-status-node/issues"
   },
-  "homepage": "https://github.com/Rynix01/mcapitr#readme",
+  "homepage": "https://mcapi.tr/api-docs",
   "engines": {
     "node": ">=18.0.0"
   },

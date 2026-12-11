@@ -1,146 +1,221 @@
-# MCAPI.TR Node.js API Wrapper
+# MCAPI.TR Node.js SDK
 
-<div align="center">
-  <p>The official, fully-typed Node.js API wrapper for <strong>MCAPI.TR</strong>. Easily fetch Minecraft server statuses, generate dynamic banners, retrieve high-resolution icons, and more directly from your Node.js applications.</p>
-</div>
+The official, typed and zero-dependency Node.js client for the [MCAPI.TR Minecraft Server Status API](https://mcapi.tr/api-docs).
 
----
+It supports Java, legacy Java and Bedrock server queries, discovery endpoints, platform statistics, icons, banners and embeddable widgets.
 
-## 🚀 Features
-- **Zero Dependencies:** Built entirely with native Node.js APIs (uses native `fetch`).
-- **Full TypeScript Support:** Ships with `index.d.ts` for full autocompletion and strict typings.
-- **Buffer Support:** Every image endpoint has a `Buffer` equivalent, making it incredibly easy to use with Discord bots (Discord.js) or save to the file system.
-- **Modern & Fast:** Supports Java Edition, Bedrock Edition, and Legacy servers.
+Bedrock servers that use NetherNet and no longer answer the RakNet ping are supported too ([how it works](https://mcapi.tr/bedrock-nethernet)).
 
-## 📦 Installation
+## Installation
 
-Install the package using your favorite package manager:
-
-**npm:**
 ```bash
 npm install mcapitr
 ```
 
-**yarn:**
-```bash
-yarn add mcapitr
-```
+Node.js 18 or newer is required.
 
-**pnpm:**
-```bash
-pnpm add mcapitr
-```
-
-**bun:**
-```bash
-bun add mcapitr
-```
-
-## 🛠️ Quick Start
+## Quick start
 
 ```javascript
-const MCAPITR = require('mcapitr');
-const api = new MCAPITR();
+const MCAPITR = require("mcapitr");
 
-async function run() {
-  const status = await api.serverStatus('play.hypixel.net');
-  console.log(`Hypixel is ${status.offline ? 'Offline' : 'Online'}!`);
-  if (!status.offline) {
-    console.log(`Players: ${status.players.online}/${status.players.max}`);
-  }
+const api = new MCAPITR();
+const status = await api.serverStatus("mc.hypixel.net");
+
+console.log(status.online);
+console.log(status.players?.online);
+```
+
+ES modules can use the CommonJS default export:
+
+```javascript
+import MCAPITR from "mcapitr";
+
+const api = new MCAPITR();
+```
+
+## Java, Bedrock and legacy queries
+
+```javascript
+const java = await api.serverStatus("mc.hypixel.net");
+const bedrock = await api.serverStatus("play.example.net:19132", { bedrock: true });
+const legacy = await api.serverStatus("old.example.net", { legacy: true });
+// "auto" tries Java and Bedrock; status.query.edition says which one answered.
+const either = await api.serverStatus("play.example.net", { edition: "auto" });
+```
+
+`edition` (`java`, `bedrock`, `legacy`, `auto`) replaces the `legacy`/`bedrock` flags and
+cannot be combined with them. An offline server rejects with an `MCAPIError` whose
+`status` is 404 and whose `data` holds the offline response.
+
+The canonical API base URL is `https://mcapi.tr/api/v1`. Override it or the request timeout when needed:
+
+```javascript
+const api = new MCAPITR({
+  baseURL: "https://mcapi.tr/api/v1",
+  timeoutMs: 10_000,
+});
+```
+
+## Java Query
+
+Servers with `enable-query=true` can return software, plugins, the map and the full
+player list. Pass `queryPort` when Query listens on a different UDP port (it turns
+Query on):
+
+```javascript
+const status = await api.serverStatus("mc.example.net", { query: true });
+const other = await api.serverStatus("mc.example.net", { queryPort: 25575 });
+console.log(status.software, status.plugins, status.query_data?.map, status.query_data?.players.list);
+```
+
+## Plain-text status
+
+For uptime checks, overlays and bots that need one value instead of JSON:
+
+```javascript
+const state = await api.simpleStatus("mc.hypixel.net");          // "online", "stale" or "offline"
+const players = await api.textField("mc.hypixel.net", "players"); // "52184"
+const ping = await api.textField("mc.hypixel.net", "ping");       // null if not reported
+```
+
+`simpleStatus` resolves to `"offline"` instead of rejecting. `"stale"` is the last
+successful answer, kept while an outage is not yet confirmed. `textField` accepts
+the names in `MCAPITR.TEXT_FIELDS` (`online`, `players`, `max_players`, `version`,
+`protocol`, `motd`, `ping`); for an offline server it rejects with an `MCAPIError`
+(status 404), except `"online"`, which resolves to `"false"`.
+
+## Forge mods
+
+Java status responses include `mods` (mod IDs) and `mod_details` with versions when
+a Forge server advertises them:
+
+```javascript
+const status = await api.serverStatus("modded.example.net");
+for (const mod of status.mod_details ?? []) {
+  console.log(mod.id, mod.version); // version is null for server-only mods
+}
+```
+
+## History, diagnostics and bulk status
+
+```javascript
+// Recorded observations, bucketed. observed_online_percentage is the share of
+// recorded observations that were online, not time-based uptime.
+const history = await api.history("mc.hypixel.net", { period: "7d" }); // 24h, 7d, 30d
+console.log(history.data.summary.observed_online_percentage, history.data.points.length);
+
+// DNS, SRV, TCP/UDP and protocol steps from the MCAPI.TR probe location.
+const report = await api.diagnostics("mc.hypixel.net", { edition: "java" });
+for (const step of report.data.steps) console.log(step.id, step.state, step.code);
+
+// Up to 50 servers per request. Offline entries come back with status_code 404.
+const bulk = await api.bulkStatus([
+  "mc.hypixel.net",
+  { address: "play.example.net:19132", bedrock: true },
+]);
+for (const entry of bulk.data) console.log(entry.address, entry.status_code);
+```
+
+## Discovery and statistics
+
+```javascript
+const health = await api.health();
+const firstPage = await api.trends({ limit: 20 });
+const statistics = await api.stats();
+
+for (const server of firstPage.data) {
+  console.log(server.address, server.players_online);
 }
 
-run();
+if (firstPage.meta.hasNext) {
+  const nextPage = await api.trends({
+    limit: 20,
+    cursor: firstPage.meta.nextCursor,
+  });
+}
 ```
 
----
+`popularServers(options)` remains available for backwards compatibility and returns only the `data` array from `trends(options)`.
 
-## 📚 API Reference & Examples
+## Media URLs and buffers
 
-### 1. JSON Data Methods
-
-#### `serverStatus(address, options)`
-Fetches the current status, player count, MOTD, and version of a Minecraft server.
-- **`address`** *(string)*: The server IP or domain (e.g., `play.hypixel.net`).
-- **`options`** *(object)*: Optional. `{ bedrock: true }` for Bedrock servers, or `{ legacy: true }` for pre-1.7.2 servers.
+URL helpers do not make a network request:
 
 ```javascript
-const status = await api.serverStatus('play.hypixel.net');
-console.log(status.motd.clean); // Returns clean MOTD without color codes
-console.log(status.version.name); // e.g., "Requires MC 1.8 / 1.20"
+const iconUrl = api.serverIcon("mc.hypixel.net", {
+  size: 128,
+  format: "webp",
+});
+
+const bannerUrl = api.serverBanner("mc.hypixel.net", {
+  size: "large",
+  accentColor: "#10B981",
+  showPing: true,
+});
+
+const widgetUrl = api.widget("mc.hypixel.net", "large", "dark", {
+  showFavicon: true,
+  statusIndicator: "badge",
+});
+
+const motdUrl = api.motdBanner("&aWelcome to &bMy Server!");
+
+// No template background; on light pages use a dark text colour.
+const clearBannerUrl = api.serverBanner("mc.hypixel.net", {
+  style: "panorama",
+  transparent: true,
+  textColor: "#111111",
+});
 ```
 
-#### `popularServers()`
-Retrieves a list of the most popular servers currently tracked by MCAPI.TR.
+The matching methods download the generated media as a native `Buffer`:
+
 ```javascript
-const servers = await api.popularServers();
-servers.forEach(server => console.log(server.address, server.online));
+const icon = await api.serverIconBuffer("mc.hypixel.net", { size: 128 });
+const banner = await api.serverBannerBuffer("mc.hypixel.net", { size: "large" });
+const motd = await api.motdBannerBuffer("&aWelcome!");
 ```
 
----
+## Errors
 
-### 2. URL Generators (String)
-These methods instantly return a string URL that you can embed in HTML `<img>` tags or Markdown.
+HTTP, timeout and connection errors are represented by `MCAPIError`. The error keeps the HTTP status and parsed API response when available.
 
-#### `serverIcon(address)`
-Returns the URL for the standard 64x64 dynamic server favicon.
 ```javascript
-const iconUrl = api.serverIcon('play.hypixel.net');
-// https://mcapi.tr/api/icon/dynamic?address=play.hypixel.net
+const { MCAPIError } = require("mcapitr");
+
+try {
+  await api.serverStatus("offline.example.net");
+} catch (error) {
+  if (error instanceof MCAPIError) {
+    console.error(error.status, error.message, error.data);
+  }
+}
 ```
 
-#### `sharpIcon(address)`
-Returns the URL for a high-resolution, rounded-corner version of the server favicon.
-```javascript
-const sharpUrl = api.sharpIcon('play.hypixel.net');
+## TypeScript
+
+Type declarations ship with the package and cover the current status, trends, statistics and media contracts.
+
+```typescript
+import MCAPITR = require("mcapitr");
+
+const api = new MCAPITR();
+const server: MCAPITR.ServerStatusResponse = await api.serverStatus("mc.hypixel.net");
 ```
 
-#### `serverBanner(address)`
-Returns the URL for an automatically generated MOTD banner image for the server.
-```javascript
-const bannerUrl = api.serverBanner('play.hypixel.net');
-```
+## Changelog
 
-#### `motdBanner(motdText)`
-Generates a custom banner URL from raw Minecraft color codes.
-```javascript
-const customBanner = api.motdBanner('&aWelcome to &bMy Server!');
-```
+**2.3.0**: `history()`, `diagnostics()` and `bulkStatus()`; the `edition` option
+(`java`, `bedrock`, `legacy`, `auto`) for `serverStatus`, `simpleStatus` and
+`textField`; `MCAPITR.EDITIONS`, `MCAPITR.HISTORY_PERIODS` and `query.edition` in the types.
 
-#### `widget(address, size, theme)`
-Returns a URL intended to be used inside an HTML `<iframe>` to display a live server status widget.
-- **`size`**: `'small'`, `'medium'`, or `'large'`
-- **`theme`**: `'dark'` or `'light'`
-```javascript
-const widgetIframe = api.widget('play.hypixel.net', 'large', 'dark');
-```
+**2.2.0**: `simpleStatus()` and `textField()` for the plain-text endpoints,
+`MCAPITR.TEXT_FIELDS`, the `transparent` option and `panorama` style in the banner
+types, and `mod_details`, `mods`, `plugins`, `software` and freshness fields in
+`ServerStatusResponse`. `serverStatus` accepts `query` and `queryPort`; responses
+type `query_data` (map, game type, version, player list).
 
----
+## License
 
-### 3. Buffer Methods (Promise<Buffer>)
-Need to download the image directly to your server's RAM? These methods fetch the image bytes and return a native Node.js `Buffer`.
-
-#### `serverIconBuffer(address)` / `sharpIconBuffer(address)`
-```javascript
-const fs = require('fs');
-
-// Download the high-res icon and save it locally
-const buffer = await api.sharpIconBuffer('play.hypixel.net');
-fs.writeFileSync('hypixel-icon.png', buffer);
-console.log('Icon saved!');
-```
-
-#### `serverBannerBuffer(address)` / `motdBannerBuffer(motdText)`
-```javascript
-// Great for Discord.js bots!
-const { AttachmentBuilder } = require('discord.js');
-
-const bannerBuffer = await api.serverBannerBuffer('play.hypixel.net');
-const attachment = new AttachmentBuilder(bannerBuffer, { name: 'banner.png' });
-// channel.send({ files: [attachment] });
-```
-
----
-
-## 📄 License
-This project is licensed under the MIT License.
+MIT
